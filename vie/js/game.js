@@ -461,15 +461,9 @@
     const s = LS.S, j = s.job;
     const th = [0, 40, 65, 85];
     let r = 0;
-    th.forEach((v, i) => { if (s.fame >= v) r = i; });
+    th.forEach((v, i) => { if (s.fame >= v && i <= LS.rankCap('musique')) r = i; });
     if (r > j.rank) { j.rank = r; LS.log(`🌟 Votre notoriété explose : vous êtes désormais « ${LS.jobTitle(s)} » !`, 'big'); }
   };
 
-  // ---------- sauvegarde ----------
-  LS.save = function () { try { localStorage.setItem('vie-sim-save', JSON.stringify(LS.S)); } catch (e) { /* stockage indisponible */ } };
-  LS.load = function () {
-    try { const d = JSON.parse(localStorage.getItem('vie-sim-save')); if (d && d.v === 1) { LS.S = d; return true; } } catch (e) { /* ignore */ }
-    return false;
-  };
-  LS.clearSave = function () { try { localStorage.removeItem('vie-sim-save'); } catch (e) { /* ignore */ } };
+  // La sauvegarde (emplacements, stockage natif, validation) est gérée dans premium.js
 })();

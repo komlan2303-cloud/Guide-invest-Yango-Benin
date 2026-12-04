@@ -108,7 +108,7 @@
     // ----- Opportunités -----
     recruteur: { cond: s => s.sport.disc && age() >= 15 && age() <= 26 && s.skills.sport >= 45 && (!s.job || s.job.career !== 'sport'), w: 3, title: 'Un recruteur vous a repéré !', text: () => `Un club de ${LS.SPORTS[LS.S.sport.disc].name.toLowerCase()} vous propose un contrat.`,
       options: () => {
-        const s = LS.S, abroad = s.skills.sport >= 70 ? LS.pick(['FR', 'ES', 'GB', 'DE', 'IT', 'US', 'TR', 'SA']) : null;
+        const s = LS.S, abroad = s.skills.sport >= 70 ? LS.pick(['FR', 'ES', 'GB', 'DE', 'IT', 'US', 'TR', 'SA'].filter(x => !LS.countryLocked(x))) : null;
         const o = [{ label: `Signer au club local (${LS.hereC().name})`, run: () => LS.startJob('sport', s.skills.sport >= 65 ? 1 : 0) }];
         if (abroad) o.push({ label: `Signer dans un grand club en ${LS.C(abroad).name} (visa de travail fourni)`, run: () => { s.visas[abroad] = { type: 'travail', until: s.t + 48 }; LS.move(abroad, LS.C(abroad).cities[0], true); LS.startJob('sport', 1); } });
         o.push({ label: 'Refuser', run: () => { } });
@@ -116,7 +116,7 @@
       } },
     label: { cond: s => s.music.genre && s.fame >= 15 && s.skills.musique >= 35 && (!s.job || s.job.career !== 'musique'), w: 3, title: 'Proposition de label', text: () => 'Un label vous propose un contrat d’artiste.',
       options: () => [{ label: 'Signer !', run: () => LS.startJob('musique', 0) }, { label: 'Rester indépendant(e)', run: () => { } }] },
-    chasseur: { cond: s => s.job && s.edu.level >= 5 && s.job.perf > 60 && age() < 50, w: 1.5, title: 'Chasseur de têtes', text: () => { const s = LS.S; s.flags.hunt = LS.pick(['FR', 'CA', 'DE', 'GB', 'US', 'AE', 'NL', 'CH']); return `Un cabinet vous propose un poste équivalent au vôtre en ${LS.C(s.flags.hunt).name}, visa de travail sponsorisé.`; },
+    chasseur: { cond: s => s.job && s.edu.level >= 5 && s.job.perf > 60 && age() < 50, w: 1.5, title: 'Chasseur de têtes', text: () => { const s = LS.S; s.flags.hunt = LS.pick(['FR', 'CA', 'DE', 'GB', 'US', 'AE', 'NL', 'CH'].filter(x => !LS.countryLocked(x))); return `Un cabinet vous propose un poste équivalent au vôtre en ${LS.C(s.flags.hunt).name}, visa de travail sponsorisé.`; },
       options: () => { const s = LS.S, cc = s.flags.hunt; return [
         { label: `Accepter (${LS.fmt(LS.rankSalary(s.job.career, s.job.rank, cc), cc)}/mois)`, run: () => { const r = s.job.rank, cr = s.job.career; if (!LS.canWork(s, cc)) s.visas[cc] = { type: 'travail', until: s.t + 36 }; LS.move(cc, LS.C(cc).cities[0], true); LS.startJob(cr, r); } },
         { label: 'Refuser', run: () => { } }]; } },

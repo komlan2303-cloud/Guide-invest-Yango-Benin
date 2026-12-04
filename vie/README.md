@@ -1,7 +1,10 @@
 # 🌍 Une Vie — simulateur de vie
 
-Jeu de simulation de vie dans le navigateur, de la naissance à la mort, en français.
-Ouvrir `index.html` : aucune installation, aucune dépendance. La partie est sauvegardée automatiquement dans le navigateur.
+Jeu de simulation de vie, de la naissance à la mort, en français, pour **Android et iOS** (Capacitor) avec un achat **Premium à 1,99 $**.
+
+- Jouer dans le navigateur (version gratuite) : ouvrir `index.html`.
+- Compiler les applis mobiles : `npm install` puis `npm run android` ou `npm run ios` (Node.js 24 requis).
+- **Publication sur les stores, achats intégrés et sécurité : voir [PUBLIER.md](PUBLIER.md).**
 
 ## Principes
 - **Temps** : 1 tour = 1 mois. Chaque mois donne des **points d’action (PA)** : 4 (6-11 ans), 6 (12-17 ans), 12 (adulte), 8 (70 ans et plus).
@@ -29,5 +32,10 @@ Ouvrir `index.html` : aucune installation, aucune dépendance. La partie est sau
 - `js/events.js` : évènements aléatoires
 - `js/actions.js` : actions du joueur
 - `js/ui.js` : interface
+- `js/premium.js` : version gratuite / Premium, emplacements de sauvegarde, validation des sauvegardes, écran d'achat
+- `js/config.js` : clés publiques RevenueCat et liens légaux
+- `src/native.js` : pont natif (stockage, achats vérifiés par RevenueCat), compilé par `scripts/build.mjs`
+- `android/`, `ios/` : projets natifs Capacitor
+- `legal/` : politique de confidentialité et conditions d'utilisation (à compléter)
 
 Les chiffres sont des ordres de grandeur réalistes, simplifiés pour le jeu.

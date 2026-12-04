@@ -11,12 +11,16 @@
   const pct = p => p < .2 ? 'très faibles' : p < .4 ? 'faibles' : p < .6 ? 'moyennes' : p < .8 ? 'bonnes' : 'excellentes';
   const countryOpts = (filter, run, extra) => Object.entries(LS.COUNTRIES).filter(([cc]) => !filter || filter(cc))
     .sort((a, b) => a[1].name.localeCompare(b[1].name))
-    .map(([cc, c]) => ({ label: `${LS.flag(cc)} ${c.name}${extra ? ' — ' + extra(cc) : ''}`, run: () => run(cc) }));
+    .map(([cc, c]) => LS.countryLocked(cc)
+      ? { label: `${LS.flag(cc)} ${c.name} — ${LS.premiumNote}`, locked: true, run: () => LS.paywall(`${c.name} fait partie des pays Premium.`) }
+      : { label: `${LS.flag(cc)} ${c.name}${extra ? ' — ' + extra(cc) : ''}`, run: () => run(cc) });
 
   // ======================= Fonctions de vie =======================
   LS.move = function (cc, city, silent) {
     const s = LS.S;
     const from = here();
+    // Verrou central : aucun chemin du jeu ne peut mener dans un pays Premium sans l'achat
+    if (from !== cc && LS.countryLocked(cc) && !LS.isCitizen(s, cc)) { LS.paywall(`${LS.C(cc).name} fait partie des pays Premium.`); return false; }
     if (from !== cc) {
       if (s.job && s.job.country !== cc) LS.quitJob(`🚪 Votre départ met fin à votre poste de ${LS.jobTitle(s)}.`);
       if (s.edu.cur && s.edu.cur.country !== cc && !LS.PROGRAMS[s.edu.cur.prog].auto) { LS.log('🎓 Vous abandonnez vos études en cours.', 'bad'); s.edu.cur = null; }
@@ -66,6 +70,7 @@
     const s = LS.S, j = s.job, c = LS.career(j.career);
     if (j.rank >= c.ranks.length - 1) return false;
     const nx = c.ranks[j.rank + 1];
+    if (j.rank + 1 > LS.rankCap(j.career)) { if (!auto) LS.paywall(`Le grade de ${nx[0]} est réservé à la version Premium.`); return false; }
     if (j.career === 'armee' && j.rank === 3 && s.edu.level < 5) { LS.log('🎖️ Sans diplôme d’officier (licence ou école militaire), vous ne pouvez pas dépasser le grade d’adjudant.'); return false; }
     if (j.months < nx[2]) { if (!auto) LS.log(`⏳ Il faut au moins ${nx[2]} mois d’ancienneté dans le grade (vous : ${j.months}).`); return false; }
     j.salary *= nx[1] / c.ranks[j.rank][1];
@@ -206,15 +211,16 @@
         const target = lvl < 5 ? 'licence' : lvl < 6 ? 'master' : 'doctorat';
         const home = s.citizenships[0];
         const opts = LS.SCHOLARSHIPS.filter(b => b.levels.includes(target)).map(b => {
-          const dests = b.dest === 'home' ? [home] : [].concat(b.dest);
-          let why = '';
+          const all = b.dest === 'home' ? [home] : [].concat(b.dest);
+          const dests = all.filter(d => !LS.countryLocked(d));
+          let why = dests.length ? '' : LS.premiumNote;
           if (b.notFrom && s.citizenships.some(c => b.notFrom.includes(LS.blocOf(c)))) why = 'réservée aux non-Européens';
           if (b.onlyBloc && !s.citizenships.some(c => LS.blocOf(c) === b.onlyBloc)) why = 'réservée aux citoyens de l’UE';
           if (b.onlyRegion === 'AF' && !s.citizenships.some(c => LS.AFRICA.includes(c))) why = 'réservée aux Africains';
           if (b.poor && s.wealth > 2) why = 'réservée aux milieux modestes';
           if (b.lang && (s.langs[b.lang[0]] || 0) < b.lang[1]) why = `${LS.LANGS[b.lang[0]]} ${b.lang[1]}/100 requis`;
           if (b.work && s.workMonths < b.work) why = `${b.work / 12} ans d’expérience requis`;
-          return { label: `${b.name} → ${dests.map(d => LS.flag(d)).join(' ')} (moyenne ${b.grade}/20 conseillée)${why ? ' — ' + why : ''}`, disabled: !!why, run: () => {
+          return { label: `${b.name} → ${all.map(d => LS.flag(d) + (LS.countryLocked(d) ? '🔒' : '')).join(' ')} (moyenne ${b.grade}/20 conseillée)${why ? ' — ' + why : ''}`, disabled: !!why, run: () => {
             s.cooldown.bourse = s.t;
             const p = LS.clamp(.2 + (grade - b.grade) * .12 + s.stats.charisme / 500, .02, .85);
             const dest = LS.pick(dests);
@@ -324,6 +330,7 @@
       if (s.politics.country !== here()) return 'Il faut vivre dans votre pays';
       const r = s.job && s.job.career === 'politique' ? s.job.rank + 1 : 0;
       if (r >= 5) return false;
+      if (r > LS.rankCap('politique')) return 'Sommet du pouvoir : ' + LS.premiumNote;
       const o = LS.OFFICES[r];
       if (r === 3) return 'Le poste de ministre se fait par nomination';
       if (s.t - s.politics.lastRun < 12) return 'Une candidature par an';
@@ -351,7 +358,7 @@
           } else { LS.log('🗳️ Défaite électorale.', 'bad'); st('bonheur', -10); s.politics.capital = LS.clamp(s.politics.capital - 5); }
         } }, { label: 'Renoncer', run: () => { } }] });
     } },
-    { cat: 'vocations', icon: '📜', label: 'Briguer un poste de ministre', ap: 2, cond: s => !(s.job && s.job.career === 'politique' && s.job.rank === 2) ? false : !s.politics.ruling ? 'Votre parti doit être au pouvoir' : s.politics.capital < 65 ? 'Capital politique 65 requis' : true, run: s => {
+    { cat: 'vocations', icon: '📜', label: 'Briguer un poste de ministre', ap: 2, cond: s => !(s.job && s.job.career === 'politique' && s.job.rank === 2) ? false : LS.rankCap('politique') < 3 ? LS.premiumNote : !s.politics.ruling ? 'Votre parti doit être au pouvoir' : s.politics.capital < 65 ? 'Capital politique 65 requis' : true, run: s => {
       if (LS.chance(.15 + s.politics.capital / 400 + s.fame / 400)) { LS.startJob('politique', 3); s.fame += 10; LS.log('📜 Nommé(e) ministre !', 'big'); }
       else LS.log('📜 Le Président choisit quelqu’un d’autre cette fois.', 'bad');
     } },
@@ -391,7 +398,7 @@
       if (LS.chance(.04)) { st('sante', -15); LS.log('🤕 Blessure pendant la compétition.', 'bad'); }
       if (s.job && s.job.career === 'sport') {
         const th = [0, 55, 72, 88];
-        th.forEach((v, i) => { if (s.skills.sport >= v && s.fame >= v * .6 && i > s.job.rank) { s.job.rank = i; LS.log(`🏆 Vous passez au niveau : ${LS.jobTitle(s)} !`, 'big'); } });
+        th.forEach((v, i) => { if (s.skills.sport >= v && s.fame >= v * .6 && i > s.job.rank && i <= LS.rankCap('sport')) { s.job.rank = i; LS.log(`🏆 Vous passez au niveau : ${LS.jobTitle(s)} !`, 'big'); } });
       }
     } },
 
@@ -562,7 +569,7 @@
       { icon: '📣', label: `Campagne marketing (${LS.fmt(b.capital * .05, b.country)})`, ap: 1, cond: () => s.money >= b.capital * .05 || 'Pas assez d’argent', run: () => { s.money -= b.capital * .05; b.boost += LS.rnd(.02, .07); } },
       { icon: '📦', label: `Investir pour agrandir (${LS.fmt(b.capital * .5, b.country)})`, ap: 2, cond: () => s.money >= b.capital * .5 || 'Pas assez d’argent', run: () => { s.money -= b.capital * .5; b.capital *= 1.5; b.revenue *= LS.rnd(1.2, 1.5); LS.log(`📦 « ${b.name} » s’agrandit.`, 'good'); } }
     ];
-    if (t.startup) acts.push({ icon: '💰', label: 'Lever des fonds', ap: 3, cond: () => b.stage >= 4 ? 'Déjà au stade maximal' : true, run: () => {
+    if (t.startup) acts.push({ icon: '💰', label: 'Lever des fonds', ap: 3, cond: () => b.stage >= 4 ? 'Déjà au stade maximal' : b.stage >= LS.FREE_STARTUP_STAGE && !LS.isPremium() ? 'Séries A à C : ' + LS.premiumNote : true, run: () => {
       const names = ['Pré-seed', 'Seed', 'Série A', 'Série B', 'Série C'];
       const p = LS.clamp((b.fit ? .45 : .08) + s.skills.gestion / 300 + s.stats.charisme / 400 - b.stage * .05, .03, .85);
       if (LS.chance(p)) {

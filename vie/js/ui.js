@@ -22,9 +22,12 @@
       b.className = 'opt';
       b.textContent = o.label;
       b.disabled = !!o.disabled;
-      b.onclick = () => { modalQueue.shift(); o.run(); LS.save(); afterAction(); };
+      b.onclick = () => { modalQueue.shift(); o.run(); if (LS.S) LS.save(); afterAction(); };
       box.appendChild(b);
     });
+    const links = $('#modal-links');
+    links.innerHTML = '';
+    (spec.links || []).forEach(l => { const a = document.createElement('a'); a.href = l.href; a.textContent = l.label; a.target = '_blank'; a.rel = 'noopener noreferrer'; links.appendChild(a); });
     $('#modal-close').classList.toggle('hidden', !!spec.forced);
     $('#modal').classList.remove('hidden');
   }
@@ -34,7 +37,7 @@
     if (modalQueue.length) return showModal();
     $('#modal').classList.add('hidden');
     flushEvents();
-    render();
+    if (LS.S) render();
   }
   function flushEvents() {
     while (LS.pending.length && !modalQueue.length) {
@@ -88,7 +91,7 @@
       <div class="who"><span class="avatar">${avatar}</span><div><b>${esc(s.name)}</b><small>${a} ans · ${LS.dateStr(s)}</small></div></div>
       <div class="where">${LS.flag(LS.here(s))} ${esc(s.residence.city)}, ${c.name}<small class="badge ${lcls}">${legal}</small></div>
       <div class="money ${s.money < 0 ? 'neg' : ''}">${LS.fmt(s.money)}<small>${c.cur !== 'USD' ? '≈ ' + LS.fmtUSD(s.money) + ' · ' : ''}+${LS.fmt(s.lastIncome || 0)} / −${LS.fmt(s.lastExpense || 0)} par mois</small></div>
-      <div class="ap"><small>Points d’action</small><div>${s.apMax ? Array.from({ length: s.apMax }, (_, i) => `<i class="${i < s.ap ? 'on' : ''}"></i>`).join('') : '<em>Bébé : le temps passe…</em>'}</div></div>`;
+      <div class="ap"><small>Points d’action ${LS.isPremium() ? '· ⭐ Premium' : ''}</small><div>${s.apMax ? Array.from({ length: s.apMax }, (_, i) => `<i class="${i < s.ap ? 'on' : ''}"></i>`).join('') : '<em>Bébé : le temps passe…</em>'}</div></div>`;
 
     const st = s.stats;
     const langs = Object.entries(s.langs).filter(([, v]) => v >= 5).sort((x, y) => y[1] - x[1]);
@@ -200,37 +203,90 @@
     $('#heir').classList.toggle('hidden', !s.family.children.length);
   }
 
-  // ---------- Écran de départ ----------
+  // ---------- Écran de départ / menu ----------
+  async function showStart() {
+    LS.S = null;
+    $('#game').classList.add('hidden'); $('#end').classList.add('hidden'); $('#start').classList.remove('hidden');
+    const P = LS.isPremium();
+    $('#premium-btn').textContent = P ? '⭐ Premium actif' : '⭐ Passer Premium';
+    $('#premium-btn').classList.toggle('active', P);
+    ['#f-country', '#f-gender', '#f-wealth'].forEach(id => { $(id).disabled = !P; if (!P) $(id).value = ''; });
+    $('#birth-lock').classList.toggle('hidden', P);
+    const saves = await LS.listSlots();
+    const n = LS.SLOTS();
+    const firstEmpty = saves.slice(0, n).findIndex(x => !x);
+    LS.slot = firstEmpty >= 0 ? firstEmpty : 0;
+    const box = $('#slots');
+    box.innerHTML = '';
+    for (let i = 0; i < 5; i++) {
+      const sv = saves[i], locked = i >= n;
+      if (locked && !sv && i > n) continue;
+      const row = document.createElement('div');
+      row.className = 'slot';
+      const b = document.createElement('button');
+      b.className = 'slot-main';
+      if (locked) { b.textContent = `Emplacement ${i + 1} — ${LS.premiumNote}`; b.onclick = () => LS.paywall('Gérez jusqu’à 5 vies en parallèle avec Premium.'); }
+      else if (sv) {
+        b.textContent = `${sv.alive ? '▶' : '🕯️'} ${sv.name}, ${Math.floor(sv.t / 12)} ans — ${LS.flag(sv.residence.country)} ${LS.C(sv.residence.country).name}${sv.alive ? '' : ' (décédé·e)'}`;
+        b.onclick = () => { LS.slot = i; LS.S = sv; render(); };
+        const del = document.createElement('button');
+        del.className = 'slot-del'; del.textContent = '🗑'; del.title = 'Supprimer cette vie';
+        del.onclick = async () => {
+          if (!del.dataset.armed) { del.dataset.armed = 1; del.textContent = 'Supprimer ?'; setTimeout(() => { delete del.dataset.armed; del.textContent = '🗑'; }, 3000); return; }
+          await LS.clearSave(i); showStart();
+        };
+        row.append(b, del);
+        box.appendChild(row);
+        continue;
+      } else { b.textContent = `➕ Emplacement ${i + 1} — vide`; b.onclick = () => { LS.slot = i; $('#f-name').focus(); }; }
+      row.appendChild(b);
+      box.appendChild(row);
+    }
+    $('#start-submit').textContent = firstEmpty >= 0 ? '👶 Naître' : `👶 Naître (remplace l’emplacement ${LS.slot + 1})`;
+  }
+
   function setupStart() {
     const sel = $('#f-country');
-    sel.innerHTML = '<option value="">🎲 Aléatoire (selon la population mondiale)</option>' + Object.entries(LS.COUNTRIES).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([cc, c]) => `<option value="${cc}">${LS.flag(cc)} ${c.name}</option>`).join('');
+    sel.innerHTML = '<option value="">🎲 Aléatoire (selon la population)</option>' + Object.entries(LS.COUNTRIES).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([cc, c]) => `<option value="${cc}">${LS.flag(cc)} ${c.name}</option>`).join('');
     $('#f-wealth').innerHTML = '<option value="">🎲 Aléatoire</option>' + LS.WEALTH.map((w, i) => `<option value="${i}">${w}</option>`).join('');
-    $('#continue').classList.toggle('hidden', !LS.load() || !LS.S.alive);
-    $('#continue').onclick = () => render();
-    $('#start-form').onsubmit = e => {
+    $('#premium-btn').onclick = () => (LS.isPremium() ? toast('⭐ Merci pour votre soutien !') : LS.paywall());
+    $('#birth-lock').onclick = () => LS.paywall('Choisir son pays, son sexe et son milieu de naissance est une option Premium.');
+    $('#start-form').onsubmit = async e => {
       e.preventDefault();
-      const g = $('#f-gender').value || (Math.random() < .5 ? 'm' : 'f');
-      let cc = sel.value;
+      const btn = $('#start-submit');
+      if (await LS.loadSlot(LS.slot) && !btn.dataset.armed) {
+        btn.dataset.armed = 1; btn.textContent = `Cliquez encore : la vie de l’emplacement ${LS.slot + 1} sera effacée`;
+        setTimeout(() => { if (btn.dataset.armed && !LS.S) { delete btn.dataset.armed; showStart(); } }, 4000);
+        return;
+      }
+      delete btn.dataset.armed;
+      const P = LS.isPremium();
+      const g = (P && $('#f-gender').value) || (Math.random() < .5 ? 'm' : 'f');
+      let cc = P ? sel.value : '';
       if (!cc) {
-        const list = Object.entries(LS.COUNTRIES), tot = list.reduce((a, [, c]) => a + c.pop, 0);
+        const list = Object.entries(LS.COUNTRIES).filter(([k]) => !LS.countryLocked(k)), tot = list.reduce((a, [, c]) => a + c.pop, 0);
         let r = Math.random() * tot;
         for (const [k, c] of list) { r -= c.pop; if (r <= 0) { cc = k; break; } }
+        cc = cc || list[0][0];
       }
-      let w = $('#f-wealth').value;
+      let w = P ? $('#f-wealth').value : '';
       w = w === '' ? [0, 0, 1, 1, 1, 2, 2, 3, 4][Math.floor(Math.random() * 9)] : +w;
-      LS.newGame({ name: $('#f-name').value.trim() || LS.randomName(g), gender: g, country: cc, wealth: w });
+      const name = $('#f-name').value.replace(/[<>&"]/g, '').trim().slice(0, 24);
+      LS.newGame({ name: name || LS.randomName(g), gender: g, country: cc, wealth: w });
       LS.save();
       render();
     };
     $('#modal-close').onclick = closeModal;
-    $('#restart').onclick = () => { LS.clearSave(); location.reload(); };
+    $('#restart').onclick = () => showStart();
+    $('#menu-btn').onclick = () => { LS.save(); showStart(); };
     $('#new-life').onclick = e => {
       const btn = e.currentTarget;
-      if (btn.dataset.armed) { LS.clearSave(); location.reload(); return; }
-      btn.dataset.armed = '1'; btn.textContent = 'Cliquez encore pour confirmer l’abandon de cette vie';
-      setTimeout(() => { delete btn.dataset.armed; btn.textContent = 'Recommencer une nouvelle vie'; }, 4000);
+      if (btn.dataset.armed) { LS.clearSave(); showStart(); return; }
+      btn.dataset.armed = '1'; btn.textContent = 'Cliquez encore pour supprimer définitivement cette vie';
+      setTimeout(() => { delete btn.dataset.armed; btn.textContent = 'Abandonner cette vie'; }, 4000);
     };
     $('#heir').onclick = () => {
+      if (!LS.isPremium()) return LS.paywall('Continuer avec son enfant et toucher l’héritage est une option Premium.');
       const p = LS.S, k = p.family.children[0];
       const inherit = Math.max(0, LS.netWorth(p)) * .7 / p.family.children.length;
       LS.newGame({ name: k.name, gender: k.gender, country: p.residence.country, wealth: Math.min(4, Math.max(0, Math.floor(Math.log10(Math.max(1, inherit / LS.C(p.residence.country).col)) * 1.5))) });
@@ -248,5 +304,13 @@
     };
   }
 
-  document.addEventListener('DOMContentLoaded', setupStart);
+  LS.ui.toast = msg => toast(msg);
+  LS.ui.refresh = () => { if (LS.S) render(); else showStart(); };
+
+  document.addEventListener('DOMContentLoaded', async () => {
+    setupStart();
+    await LS.initPremium();
+    showStart();
+  });
+
 })();

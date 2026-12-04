@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Une Vie</string>
+    <string name="title_activity_main">Une Vie</string>
+    <string name="package_name">com.unevie.simulateur</string>
+    <string name="custom_url_scheme">com.unevie.simulateur</string>
+</resources>
