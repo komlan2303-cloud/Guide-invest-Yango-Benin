@@ -479,7 +479,7 @@
           s.housing = 'proprio'; s.flags.houseValue = price; LS.log(`🏡 Vous êtes propriétaire à ${s.residence.city} !`, 'big'); st('bonheur', 10);
         } }, { label: 'Annuler', run: () => { } }] });
     } },
-    { cat: 'finances', icon: '🏦', label: 'Emprunter à la banque', ap: 1, cond: adult, run: s => {
+    { cat: 'finances', icon: '🏦', label: 'Emprunter à la banque', ap: 1, cond: s => age() < 18 ? 'Réservé aux majeurs' : !s.accounts.some(a => a.type === 'courant' || a.type === 'prive') ? 'Compte bancaire requis' : true, run: s => {
       const inc = s.job ? s.job.salary : 0;
       const max = Math.max(0, inc * 24 + s.biz.reduce((a, b) => a + b.revenue * b.margin * 12, 0) - s.loan);
       if (!LS.canWork(s, here()) || max < col()) return LS.log('🏦 La banque refuse : pas de revenus stables ou statut de séjour précaire. Essayez la microfinance ou la famille.', 'bad');
