@@ -224,7 +224,12 @@
     };
     $('#modal-close').onclick = closeModal;
     $('#restart').onclick = () => { LS.clearSave(); location.reload(); };
-    $('#new-life').onclick = () => { if (confirm('Abandonner cette vie et en commencer une nouvelle ?')) { LS.clearSave(); location.reload(); } };
+    $('#new-life').onclick = e => {
+      const btn = e.currentTarget;
+      if (btn.dataset.armed) { LS.clearSave(); location.reload(); return; }
+      btn.dataset.armed = '1'; btn.textContent = 'Cliquez encore pour confirmer l’abandon de cette vie';
+      setTimeout(() => { delete btn.dataset.armed; btn.textContent = 'Recommencer une nouvelle vie'; }, 4000);
+    };
     $('#heir').onclick = () => {
       const p = LS.S, k = p.family.children[0];
       const inherit = Math.max(0, LS.netWorth(p)) * .7 / p.family.children.length;
