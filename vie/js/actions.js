@@ -149,7 +149,7 @@
     { cat: 'perso', icon: '💅', label: 'Soigner son apparence', ap: 1, cond: () => age() >= 12 || 'Trop jeune', run: () => { st('apparence', 2); LS.pay(col() * .05); } },
     { cat: 'perso', icon: '🤲', label: 'Bénévolat', ap: 2, cond: () => age() >= 12 || 'Trop jeune', run: s => { st('karma', 4); st('bonheur', 2); s.skills.politique += 1; s.politics.capital = LS.clamp(s.politics.capital + 1); } },
     { cat: 'perso', icon: '🩺', label: 'Consulter un médecin', ap: 1, run: s => {
-      const cost = col() * (here() === 'US' ? .4 : .1); LS.pay(cost);
+      const cost = col() * (here() === 'US' ? .4 : .1) * LS.medFactor(); LS.pay(cost);
       const gain = LS.ri(4, 12) * (LS.hereC().lifeExp / 80); st('sante', gain);
       LS.log(`🩺 Consultation (${LS.fmt(cost)}). Santé +${Math.round(gain)}.`);
     } },
@@ -261,7 +261,7 @@
         const informal = !legal && !student;
         const statusChange = !legal && student && k.edu >= 4 && !(s.edu.cur && !LS.PROGRAMS[s.edu.cur.prog].auto);
         return { label: `${k.icon} ${k.name} — ${LS.fmt(k.ranks[0][1] * c.salary * (informal ? .65 : 1))}/mois${informal && !why ? ' (au noir)' : ''}${why ? ' — ' + why : ''}`, disabled: !!why, run: () => {
-          const p = LS.clamp(.55 + s.stats.intel / 400 + s.stats.charisme / 400 + (s.edu.level - k.edu) * .05 - c.unemp / 60 - (s.culture[cc] < 40 ? .1 : 0), .05, .95);
+          const p = LS.clamp(.55 + LS.jobBonus(s) + s.stats.intel / 400 + s.stats.charisme / 400 + (s.edu.level - k.edu) * .05 - c.unemp / 60 - (s.culture[cc] < 40 ? .1 : 0), .05, .95);
           if (LS.chance(p) && statusChange) { s.offer = { country: cc, career: id, until: s.t + 6 }; LS.log(`📩 Un employeur veut vous embaucher comme ${k.ranks[0][0]} ! Demandez un « changement de statut » (visa de travail) dans l’onglet Voyage & visas, puis acceptez l’offre.`, 'big'); }
           else if (LS.chance(p)) LS.startJob(id, 0, { informal, parttime: student || (s.edu.cur && !LS.PROGRAMS[s.edu.cur.prog].auto) || age() < 18 });
           else LS.log(`📭 Aucune réponse positive pour « ${k.name} » ce mois-ci. Persévérez.`, 'bad');
@@ -346,7 +346,7 @@
       choose({ title: `Élections ${o.label}`, text: `Coût de campagne : ${LS.fmt(cost)}. ${c.demo < 35 ? (s.politics.ruling ? 'Le parti au pouvoir a un net avantage…' : 'Les élections sont peu transparentes pour l’opposition.') : ''}`,
         options: [{ label: 'Lancer la campagne', disabled: s.money < cost, run: () => {
           s.politics.lastRun = s.t; LS.pay(cost);
-          let p = .15 + s.skills.politique / 300 + s.politics.capital / 300 + s.fame / 300 + s.stats.charisme / 400 + (s.stats.karma - 50) / 300;
+          let p = .15 + LS.polBonus(s) + s.skills.politique / 300 + s.politics.capital / 300 + s.fame / 300 + s.stats.charisme / 400 + (s.stats.karma - 50) / 300;
           if (c.demo < 35) p += s.politics.ruling ? .25 : -.25;
           p = LS.clamp(p, .03, .9);
           if (LS.chance(p)) {
@@ -370,7 +370,7 @@
     { cat: 'vocations', icon: '✍️', label: 'Composer un titre', ap: 2, cond: s => s.music.genre || false, run: s => { s.music.songs++; s.skills.musique += .5; LS.log(`✍️ Nouveau titre composé (${s.music.songs} en stock).`); } },
     { cat: 'vocations', icon: '💿', label: 'Enregistrer et sortir un single', ap: 3, cond: s => !s.music.genre ? false : s.music.songs < 1 ? 'Composez d’abord un titre' : age() < 14 ? 'Trop jeune' : broke(col() * .6), run: s => {
       LS.pay(col() * .6); s.music.songs--;
-      const sc = s.skills.musique * .5 + s.fame * .3 + s.talent.musique * .2 + LS.rnd(-10, 30);
+      const sc = LS.musicBonus(s) + s.skills.musique * .5 + s.fame * .3 + s.talent.musique * .2 + LS.rnd(-10, 30);
       if (sc > 70) { s.music.hits++; s.fame += 10; s.money += LS.hereC().salary * 4; LS.log('🔥 TUBE ! Votre single cartonne dans les charts.', 'big'); }
       else if (sc > 45) { s.fame += 4; s.money += LS.hereC().salary * .5; LS.log('🎶 Le single est bien reçu.', 'good'); }
       else { s.fame += 1; LS.log('🎶 Le single passe inaperçu.'); }
@@ -411,7 +411,7 @@
           let why = s.money < cap ? 'capital insuffisant' : '';
           if (t.edu && s.edu.level < t.edu) why = 'licence requise';
           if (t.field && s.edu.field !== t.field) why = 'diplôme de médecine requis';
-          return { label: `${t.icon} ${t.name} — capital ${LS.fmt(cap)}${why ? ' — ' + why : ''}`, disabled: !!why, run: () => LS.createBiz(id) };
+          return { label: `${t.icon} ${t.name} — capital ${LS.fmt(cap)}${why ? ' — ' + why : ''}`, disabled: !!why, run: () => (t.startup ? LS.pickSector(id) : LS.createBiz(id)) };
         }) });
     } },
     { cat: 'entreprise', icon: '📘', label: 'Se former à la gestion', ap: 2, cond: () => age() >= 16 || 'Trop jeune', run: s => { s.skills.gestion += 2; st('intel', .5); LS.pay(col() * .05); } },
@@ -503,7 +503,7 @@
       if (!LS.chance(p.rel / 100)) { p.rel -= 10; return LS.log(`💍 ${p.name} n’est pas prêt(e)…`, 'bad'); }
       const cost = col() * (LS.region(here()) === 'AF' ? 6 : 4);
       if (s.money < cost * .5) return LS.log(`💍 Il faut au moins ${LS.fmt(cost * .5)} pour organiser le mariage.`, 'bad');
-      s.family.married = true; LS.pay(cost);
+      s.family.married = true; s.family.marriedAt = s.t; LS.pay(cost);
       LS.log(`💒 Mariage avec ${p.name} ! ${LS.region(here()) === 'AF' ? 'Dot, cérémonie traditionnelle et grande fête : ' : 'Cérémonie et fête : '}${LS.fmt(cost)}.`, 'big'); st('bonheur', 15);
       // Mariage avec un(e) étranger(ère) : titre de séjour familial
       if (!LS.isCitizen(s, here()) && p.country === here() && !LS.canLive(s, here())) { s.visas[here()] = { type: 'famille', until: s.t + 60 }; LS.log('📄 Votre mariage vous donne droit à un titre de séjour « vie privée et familiale ».', 'good'); }
@@ -545,18 +545,47 @@
     }
     const v = s.visas[cc];
     if (v && v.until > s.t && v.type !== 'touriste' && here() === cc) {
-      const canRenew = v.type === 'etudiant' ? !!s.edu.cur : v.type === 'travail' ? !!s.job : !!s.family.married;
+      const canRenew = v.type === 'etudiant' ? !!s.edu.cur : v.type === 'travail' ? !!s.job : v.type === 'investisseur' ? true : !!s.family.married;
       add(`Renouveler le titre de séjour (${v.type})`, LS.clamp((80 + base / 2) / 100, .2, .97), fee(250), canRenew ? true : v.type === 'etudiant' ? 'il faut être inscrit(e)' : v.type === 'travail' ? 'il faut un emploi' : 'il faut être marié(e)', () => { v.until = s.t + 24; LS.log('🛂 Titre de séjour renouvelé pour 2 ans.', 'good'); });
     }
     if (!s.pr.includes(cc) && !LS.isCitizen(s, cc)) {
-      const need = cc === 'CA' || cc === 'AU' ? 24 : 60;
+      const need = ['CA', 'AU', 'NZ'].includes(cc) ? 24 : 60;
       add('Résidence permanente / carte de résident 10 ans', LS.clamp((75 + base / 2 + (lang >= 50 ? 10 : -20) + (s.job ? 10 : -10) - (s.flags.casier ? 40 : 0)) / 100, .05, .95), fee(1000),
-        months >= need && LS.canLive(s, cc) ? true : `${need} mois de séjour légal requis (vous : ${months})`, () => { s.pr.push(cc); LS.log(`🪪 Résidence permanente obtenue en ${c.name} !`, 'big'); });
+        months >= need && LS.canLive(s, cc) ? true : `${need} mois de séjour légal requis (vous : ${months})`, () => { s.pr.push(cc); s.flags['prAt_' + cc] = s.t; LS.log(`🪪 Résidence permanente obtenue en ${c.name} !`, 'big'); });
+      if (cc === 'CA') {
+        const sc = LS.expressScore(s);
+        add(`🍁 Entrée express — résidence permanente depuis n’importe où (votre score : ${sc}/600, seuil ≈ 470)`, LS.clamp((sc - 400) / 150, .02, .95), fee(1100),
+          LS.age(s) < 18 ? 'réservé aux majeurs' : s.edu.level < 4 ? 'diplôme post-secondaire requis' : s.workMonths < 12 ? '1 an d’expérience professionnelle requis' : Math.max(s.langs.fr || 0, s.langs.en || 0) < 50 ? 'français ou anglais niveau 50 requis' : true,
+          () => { s.pr.push('CA'); s.flags.prAt_CA = s.t; LS.log('🍁 Invitation à présenter une demande reçue, dossier accepté : vous êtes résident(e) permanent(e) du Canada ! Vous pouvez vous y installer et travailler.', 'big'); });
+      }
+      if (cc === 'AU' || cc === 'NZ') {
+        const sc = LS.pointsScore(s);
+        add(`🦘 Visa de travailleur qualifié à points (votre score : ${sc}, seuil 65)`, LS.clamp((sc - 55) / 30, .02, .9), fee(3000), sc >= 65 ? true : `65 points requis (âge, anglais, diplômes, expérience)`,
+          () => { s.pr.push(cc); s.flags['prAt_' + cc] = s.t; LS.log(`🛂 Résidence permanente accordée en ${c.name} grâce au système à points !`, 'big'); });
+      }
+      const g = LS.GOLDEN[cc];
+      if (g && !LS.canLive(s, cc)) add(`💎 ${g.label} — investissement ${LS.fmtUSD(g.amount)}`, .9, fee(2000), s.money >= g.amount + fee(2000) ? true : `${LS.fmtUSD(g.amount)} de liquidités requis`, () => {
+        s.money -= g.amount;
+        s.portfolio.push({ kind: 'immo', cc, name: `Investissement ${g.label}`, value: g.amount, cost: g.amount, mu: .002, sigma: .01, yld: .03, since: s.t });
+        if (g.pr) { s.pr.push(cc); s.flags['prAt_' + cc] = s.t; LS.log(`💎 ${g.label} accordé : résidence permanente en ${c.name} !`, 'big'); }
+        else { s.visas[cc] = { type: 'investisseur', until: s.t + g.years * 12 }; LS.log(`💎 ${g.label} accordé en ${c.name} : vous pouvez y vivre et y travailler (${g.years} ans, renouvelable).`, 'big'); }
+      });
     }
     if (!LS.isCitizen(s, cc)) {
       const need = c.nat * 12;
-      const ok = c.nat >= 30 ? 'naturalisation quasi impossible dans ce pays' : !s.pr.includes(cc) && !LS.freeMovement(s, cc) ? 'résidence permanente requise' : months < need ? `${c.nat} ans de résidence requis (vous : ${Math.floor(months / 12)})` : lang < 60 ? `${LS.LANGS[c.langs[0]]} niveau 60 requis` : true;
-      add('Naturalisation (nationalité)', LS.clamp((60 + (lang - 60) / 2 + (s.stats.karma - 50) / 2 - (s.flags.casier ? 50 : 0)) / 100, .05, .95), fee(600), ok, () => { s.citizenships.push(cc); LS.log(`🎉 Vous devenez citoyen(ne) de ${c.name} ! Nouveau passeport ${LS.flag(cc)}.`, 'big'); s.stats.bonheur += 10; });
+      const natLang = LS.natLang(cc);
+      const warn = LS.dualWarning(cc);
+      const ok = c.nat >= 30 ? 'naturalisation quasi impossible dans ce pays' : !s.pr.includes(cc) && !LS.freeMovement(s, cc) ? 'résidence permanente requise' : months < need ? `${c.nat} ans de résidence requis (vous : ${Math.floor(months / 12)} an(s))` : lang < natLang ? `${LS.langList(c.langs)} niveau ${natLang} requis (vous : ${Math.round(lang)})` : true;
+      add('Naturalisation (nationalité)' + warn, LS.clamp((70 + (lang - natLang) / 2 + (s.stats.karma - 50) / 2 - (s.flags.casier ? 50 : 0)) / 100, .05, .95), fee(600), ok, () => LS.naturalize(cc, 'naturalisation'));
+      const p = s.family.partner;
+      if (s.family.married && p && p.country === cc) {
+        const wed = s.t - (s.family.marriedAt || p.since);
+        add('💍 Nationalité par mariage' + warn, LS.clamp((75 + (lang - 40) / 2 + (p.rel - 50) / 3) / 100, .1, .95), fee(500),
+          wed < 36 ? `3 ans de mariage requis (vous : ${Math.floor(wed / 12)})` : months < 24 ? '2 ans de résidence dans le pays requis' : lang < 40 ? 'langue locale niveau 40 requise' : true, () => LS.naturalize(cc, 'par mariage'));
+      }
+      const cbi = LS.CBI[cc];
+      if (cbi) add(`🏝️ Citoyenneté par investissement — ${cbi.label} : ${LS.fmtUSD(cbi.amount)}${warn}`, LS.clamp(.85 - (s.flags.casier ? .6 : 0), .05, .95), fee(15000),
+        s.money >= cbi.amount + fee(15000) ? true : `${LS.fmtUSD(cbi.amount)} de liquidités requis`, () => { s.money -= cbi.amount; LS.naturalize(cc, 'citoyenneté par investissement'); });
     }
     LS.ui.choose({ title: `${LS.flag(cc)} ${c.name} — démarches`, text: `Votre meilleur passeport : ${passport}/100. Exigence de ${c.name} : ${c.strict}/100. Séjour légal cumulé : ${months} mois. Langue locale : ${Math.round(lang)}/100.`, options: types.length ? types : [{ label: 'Aucune démarche nécessaire', run: () => { } }] });
   };
@@ -571,7 +600,7 @@
     ];
     if (t.startup) acts.push({ icon: '💰', label: 'Lever des fonds', ap: 3, cond: () => b.stage >= 4 ? 'Déjà au stade maximal' : b.stage >= LS.FREE_STARTUP_STAGE && !LS.isPremium() ? 'Séries A à C : ' + LS.premiumNote : true, run: () => {
       const names = ['Pré-seed', 'Seed', 'Série A', 'Série B', 'Série C'];
-      const p = LS.clamp((b.fit ? .45 : .08) + s.skills.gestion / 300 + s.stats.charisme / 400 - b.stage * .05, .03, .85);
+      const p = LS.clamp((b.fit ? .45 : .08) + LS.fundBonus(s) + s.skills.gestion / 300 + s.stats.charisme / 400 - b.stage * .05, .03, .85);
       if (LS.chance(p)) {
         const amt = b.capital * Math.pow(4, b.stage + 1);
         const dil = LS.rnd(.12, .22);

@@ -5,16 +5,16 @@
   // L'état Premium vit uniquement en mémoire : il est relu auprès du store à chaque lancement
   // et n'est jamais écrit dans une sauvegarde (modifier une sauvegarde ne débloque rien).
   let premium = false;
-  LS.isPremium = () => premium;
+  LS.isPremium = () => premium || !!(window.APP_CONFIG && window.APP_CONFIG.premiumForAll);
   LS.setPremium = v => { premium = !!v; };
 
   LS.FREE_COUNTRIES = ['BJ', 'TG', 'CI', 'SN', 'NG', 'GH', 'MA', 'FR', 'CA', 'US'];
-  LS.countryLocked = cc => !premium && !LS.FREE_COUNTRIES.includes(cc);
-  LS.SLOTS = () => (premium ? 5 : 1);
+  LS.countryLocked = cc => !LS.isPremium() && !LS.FREE_COUNTRIES.includes(cc);
+  LS.SLOTS = () => (LS.isPremium() ? 5 : 1);
 
   // Plus haut grade accessible sans Premium (index dans LS.CAREERS[x].ranks)
   const FREE_CAP = { politique: 2, musique: 2, sport: 2, armee: 8 };
-  LS.rankCap = career => (premium || FREE_CAP[career] === undefined ? 99 : FREE_CAP[career]);
+  LS.rankCap = career => (LS.isPremium() || FREE_CAP[career] === undefined ? 99 : FREE_CAP[career]);
   LS.FREE_STARTUP_STAGE = 2; // au-delà de la levée Seed : Premium
   LS.premiumNote = '🔒 Premium';
 
@@ -76,7 +76,7 @@
     s.pr = (Array.isArray(s.pr) ? s.pr : []).filter(cc);
     s.visited = (Array.isArray(s.visited) ? s.visited : []).filter(cc);
     const visas = {};
-    Object.entries(s.visas || {}).forEach(([k, v]) => { if (cc(k) && v && ['touriste', 'etudiant', 'travail', 'famille'].includes(v.type)) visas[k] = { type: v.type, until: num(v.until, 0, 1e5, 0) }; });
+    Object.entries(s.visas || {}).forEach(([k, v]) => { if (cc(k) && v && ['touriste', 'etudiant', 'travail', 'famille', 'investisseur'].includes(v.type)) visas[k] = { type: v.type, until: num(v.until, 0, 1e5, 0) }; });
     s.visas = visas;
     if (s.job && (!LS.CAREERS[s.job.career] || !cc(s.job.country))) s.job = null;
     if (s.job) s.job.rank = Math.floor(num(s.job.rank, 0, LS.CAREERS[s.job.career].ranks.length - 1, 0));
@@ -87,14 +87,14 @@
     s.log = (Array.isArray(s.log) ? s.log : []).slice(0, 300).map(l => ({ d: str(l && l.d), text: str(l && l.text, 400), type: str(l && l.type, 10) }));
     if (!s.family || !s.edu || !s.politics || !s.music || !s.sport) return null;
     s.legal = s.legal || {}; s.culture = s.culture || {}; s.flags = s.flags || {}; s.cooldown = s.cooldown || {};
-    return s;
+    return LS.migrate ? LS.migrate(s) : s;
   };
 
   // ---------- Écran Premium ----------
   LS.paywall = async function (reason) {
     const P = window.Native && window.Native.purchases;
     const cfg = window.APP_CONFIG || {};
-    const benefits = '✔ Les 36 pays (au lieu de 10)\n✔ Sommet des carrières : chef de l’État, star internationale, champion mondial, général, startup licorne\n✔ Choisir son pays, son sexe et son milieu de naissance\n✔ Continuer avec son enfant après la mort (héritage)\n✔ 5 vies sauvegardées en parallèle\nAchat unique, sans abonnement.';
+    const benefits = '✔ Tous les pays du monde (près de 200, au lieu de 10)\n✔ Sommet des carrières : chef de l’État, star internationale, champion mondial, général, startup licorne\n✔ Choisir son pays, son sexe et son milieu de naissance\n✔ Continuer avec son enfant après la mort (héritage)\n✔ 5 vies sauvegardées en parallèle\nAchat unique, sans abonnement.';
     const links = [{ label: 'Politique de confidentialité', href: cfg.privacyUrl }, { label: 'Conditions d’utilisation', href: cfg.termsUrl }].filter(l => l.href);
     if (!P || !P.available) {
       return LS.ui.choose({ title: '⭐ Une Vie Premium', text: (reason ? reason + '\n\n' : '') + benefits + '\n\nL’achat est disponible dans l’application Android et iOS.', links, options: [{ label: 'OK', run: () => { } }] });

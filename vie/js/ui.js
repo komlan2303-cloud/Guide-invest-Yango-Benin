@@ -123,7 +123,12 @@
         <br>${fam.siblings} frère(s)/sœur(s) · Famille ${LS.WEALTH[s.wealth].toLowerCase()}
         ${fam.partner ? `<br>${fam.married ? '💍 Époux(se)' : '💘 Partenaire'} : ${esc(fam.partner.name)} (${fam.partner.age} ans) · relation ${Math.round(fam.partner.rel)}` : ''}
         ${fam.children.length ? '<br>👶 Enfants : ' + fam.children.map(k => `${esc(k.name)} (${k.age})`).join(', ') : ''}</section>
-      <section><h3>Patrimoine</h3>Liquidités : ${LS.fmt(s.money)}<br>Placements : ${LS.fmt(s.invest)}<br>Dette : ${LS.fmt(s.loan)}
+      <section><h3>Réseaux & influence</h3>${bar('🤝 Réseau professionnel', s.network)}${bar('🏆 Niveau professionnel', LS.proLevel(s), 'gold')}
+        ${Object.keys(s.social).length ? Object.entries(s.social).map(([k, v]) => `${LS.PLATFORMS[k].icon} ${LS.PLATFORMS[k].name} : <b>${LS.fmtN(v)}</b> abonnés`).join('<br>') + (s.lastSocialIncome > 1 ? `<br><small>Revenus des réseaux : ${LS.fmt(s.lastSocialIncome)}/mois</small>` : '') : '<small>Aucun compte sur les réseaux sociaux</small>'}
+        ${s.hobbies.length ? '<br><small>Loisirs : ' + s.hobbies.map(h => LS.HOBBIES[h].icon + ' ' + LS.HOBBIES[h].name).join(', ') + '</small>' : ''}</section>
+      <section><h3>Patrimoine</h3>Liquidités : ${LS.fmt(s.money)}<br>Placements : ${LS.fmt(s.invest)}
+        ${s.portfolio.length ? '<br>Investissements : ' + LS.fmt(s.portfolio.reduce((x, p) => x + p.value, 0)) + ` (${s.portfolio.length})` : ''}
+        ${s.flags.car ? '<br>🚗 Voiture : ' + { occasion: 'd’occasion', neuve: 'neuve', luxe: 'de luxe' }[s.flags.car] : ''}${s.flags.insurance ? '<br>🩺 Assurance santé' : ''}${s.flags.pet ? '<br>' + esc(s.flags.pet) : ''}<br>Dette : ${LS.fmt(s.loan)}
         ${s.flags.houseValue ? '<br>Maison : ' + LS.fmt(s.flags.houseValue) : ''}<br>Logement : ${LS.HOUSING[s.housing].name}
         <br><b>Valeur nette : ${LS.fmt(LS.netWorth(s))}</b></section>`;
 
@@ -149,12 +154,26 @@
           d.className = 'biz';
           const profit = b.revenue * b.margin;
           d.innerHTML = `<h4>${t.icon} ${esc(b.name)} <small>${LS.C(b.country).name} · ${t.name}${t.startup ? ` · ${['Amorçage', 'Pré-seed', 'Seed', 'Série A', 'Série B', 'Série C'][b.stage]} · ${Math.round(b.share * 100)} % du capital` : ''}</small></h4>
-            <small>CA : ${LS.fmt(b.revenue, b.country)}/mois · Résultat : <span class="${profit < 0 ? 'neg' : 'pos'}">${LS.fmt(profit, b.country)}</span>/mois${t.startup ? ' · Trésorerie levée : ' + LS.fmt(b.cash, b.country) : ''} · Valeur : ${LS.fmt(LS.bizValue(b), b.country)}${b.managedAt < s.t - 2 ? ' · ⚠️ négligée' : ''}</small>`;
+            <small>CA : ${LS.fmt(b.revenue, b.country)}/mois · Résultat : <span class="${profit < 0 ? 'neg' : 'pos'}">${LS.fmt(profit, b.country)}</span>/mois${t.startup ? ' · Trésorerie levée : ' + LS.fmt(b.cash, b.country) : ''} · Valeur : ${LS.fmt(LS.bizValue(b), b.country)}${b.managedAt < s.t - 2 ? ' · ⚠️ négligée' : ''}${esc(LS.bizExtraInfo(b))}</small>`;
           const row = document.createElement('div'); row.className = 'acts';
           LS.bizActions(b, i).forEach(x => row.appendChild(actionBtn(x, x.cond ? x.cond() : true)));
           d.appendChild(row);
           box.appendChild(d);
         });
+      }
+      if (tab === 'finances' && s.portfolio.length) {
+        const d = document.createElement('div'); d.className = 'biz';
+        d.innerHTML = `<h4>🌍 Mes investissements <small>${LS.fmt(s.portfolio.reduce((x, p) => x + p.value, 0))}</small></h4>`;
+        s.portfolio.forEach((p, i) => {
+          const r = document.createElement('div'); r.className = 'acts';
+          const gain = p.value - p.cost;
+          const info = document.createElement('small');
+          info.innerHTML = `${LS.INVEST[p.kind].icon} ${esc(p.name)}${p.cc !== 'XX' ? ' ' + LS.flag(p.cc) : ''} — ${LS.fmt(p.value)} <span class="${gain < 0 ? 'neg' : 'pos'}">(${gain >= 0 ? '+' : ''}${LS.fmt(gain)})</span>${p.yld ? ` · rendement ${(p.yld * 100).toFixed(1)} %/an` : ''}${p.kind === 'angel' ? ' · bloqué jusqu’à la sortie' : ''}`;
+          r.appendChild(info);
+          if (p.kind !== 'angel') r.appendChild(actionBtn({ icon: '💱', label: 'Vendre', ap: 0, run: () => LS.sellInvestment(i) }, true));
+          d.appendChild(r);
+        });
+        box.appendChild(d);
       }
       if (!box.children.length) box.innerHTML = '<p class="hint">Rien de disponible ici pour le moment.</p>';
     }
