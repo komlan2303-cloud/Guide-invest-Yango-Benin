@@ -18,6 +18,8 @@
     s.socialLast = s.socialLast && typeof s.socialLast === 'object' ? s.socialLast : {};
     s.portfolio = Array.isArray(s.portfolio) ? s.portfolio.filter(p => p && LS.INVEST[p.kind] && (p.kind === 'crypto' || p.kind === 'or' || LS.COUNTRIES[p.cc])) : [];
     s.portfolio.forEach(p => { ['value', 'cost', 'mu', 'sigma', 'yld'].forEach(k => { p[k] = isFinite(+p[k]) ? +p[k] : 0; }); p.name = String(p.name || '').slice(0, 80); });
+    s.accounts = Array.isArray(s.accounts) ? s.accounts.filter(a => a && LS.ACCOUNTS[a.type] && LS.COUNTRIES[a.cc]).map(a => ({ type: a.type, cc: a.cc })) : null;
+    if (!s.accounts) { s.accounts = []; if (LS.age(s) >= 18 && LS.canLive(s, s.residence.country)) s.accounts.push({ type: 'courant', cc: s.residence.country }); }
     s.network = isFinite(+s.network) ? Math.max(0, Math.min(100, +s.network)) : 0;
     s.apPenalty = Math.max(0, Math.min(12, +s.apPenalty || 0));
     s.hobbies = Array.isArray(s.hobbies) ? s.hobbies.filter(h => LS.HOBBIES[h]) : [];
@@ -182,6 +184,13 @@
     s.lastSocialIncome = socialInc;
     const tf = LS.totalFollowers(s);
     if (tf > 100) { const target = Math.max(0, (Math.log10(tf) - 2) * 11.5); if (s.fame < target) s.fame += (target - s.fame) * .08; }
+    // Banque : frais de tenue de compte, vol d'argent liquide si aucun compte
+    s.accounts.forEach(a => { exp += LS.ACCOUNTS[a.type].fee * LS.C(a.cc).col; });
+    if (!LS.hasBank(s) && LS.age(s) >= 18 && s.money > c.col * 2 && Math.random() < .007) {
+      const lost = s.money * LS.rnd(.2, .5); s.money -= lost;
+      LS.log(`🦹 On vous a volé ${LS.fmt(lost)} en liquide (cambriolage). Sans compte bancaire, votre argent n’est pas protégé.`, 'bad');
+    }
+    s.fame = LS.clamp(s.fame);
     // Réseau professionnel : s'érode doucement
     s.network = LS.clamp(s.network - .15);
     // Dépenses de vie supplémentaires
@@ -313,7 +322,7 @@
   const vacation = (cc, style) => {
     const s = LS.S, c = LS.C(cc);
     const k = { routard: .35, confort: .8, luxe: 2.5 }[style];
-    const cost = LS.flightCost(here(), cc) * (style === 'luxe' ? 3 : 1) + c.col * k;
+    const cost = (LS.flightCost(here(), cc) * (style === 'luxe' ? 3 : 1) + c.col * k) * (1 + LS.fxRate(cc));
     if (s.money < cost) return LS.log(`💸 Ce séjour coûte ${LS.fmt(cost)} : pas assez d’argent.`, 'bad');
     LS.pay(cost);
     st('bonheur', { routard: 10, confort: 14, luxe: 20 }[style]); st('sante', 2); st('intel', .5);
@@ -397,7 +406,7 @@
     // ---------- Investissements ----------
     { cat: 'finances', icon: '🌍', label: 'Investir dans un pays (bourse, obligations, immobilier, terrain…)', ap: 1, cond: adult, run: s => {
       choose({ title: 'Type d’investissement', text: `Liquidités : ${LS.fmt(s.money)}. Rendements et risques réalistes : plus c’est rentable, plus c’est risqué.`,
-        options: Object.entries(LS.INVEST).map(([k, v]) => ({ label: `${v.icon} ${v.name}`, run: () => {
+        options: Object.entries(LS.INVEST).filter(([, v]) => !v.bank).map(([k, v]) => ({ label: `${v.icon} ${v.name}`, run: () => {
           if (v.global) return LS.investAmount(k, null);
           countryPick(v.name, k === 'immo' ? 'Certains pays interdisent aux étrangers d’acheter un logement.' : k === 'obligations' ? 'Rendement plus élevé dans les pays émergents, mais risque de change et de défaut.' : '',
             cc => LS.investAmount(k, cc), cc => k === 'obligations' ? `${(bondYield(cc) * 100).toFixed(1)} %/an` : k === 'bourse' ? exchangeOf(cc) : k === 'immo' && NO_FOREIGN_PROPERTY.includes(cc) ? 'interdit aux étrangers' : '', cc => v.avail(cc), true);
@@ -463,6 +472,66 @@
     { cat: 'famille', icon: '🦴', label: 'Jouer avec mon animal', ap: 1, cond: s => !!s.flags.pet || false, run: () => { st('bonheur', 3); st('forme', 1); } }
   );
 
+  // ===================== Banque =====================
+  LS.ACCOUNTS = {
+    mobile: { name: 'Mobile money', icon: '📲', fee: 0, fx: .03, send: .015, tip: 'Sans papiers ni frais de tenue : ouvert à partir de 15 ans. Disponible en Afrique.' },
+    courant: { name: 'Compte courant (banque locale)', icon: '🏦', fee: .004, fx: .025, send: .05, tip: 'Carte bancaire, crédit, livret d’épargne. Exige un titre de séjour.' },
+    neo: { name: 'Néobanque multidevises', icon: '💳', fee: 0, fx: .005, send: .01, tip: 'Carte internationale : change presque gratuit en voyage et virements à l’étranger bon marché.' },
+    prive: { name: 'Banque privée', icon: '🔐', fee: .02, fx: .003, send: .002, tip: 'Gestion de fortune (Suisse, Singapour, Luxembourg, Dubaï) : dépôt minimum de 500 000 $.' }
+  };
+  const PRIVATE_BANKING = ['CH', 'SG', 'LU', 'AE', 'MC'];
+  LS.hasBank = (s = LS.S) => s.accounts.length > 0;
+  LS.fxRate = cc => {
+    const s = LS.S;
+    if (!cc || LS.C(cc).cur === LS.hereC().cur) return 0;
+    return s.accounts.length ? Math.min(...s.accounts.map(a => LS.ACCOUNTS[a.type].fx)) : .06;
+  };
+  const savingsRate = cc => { const c = LS.C(cc); return rich(c) ? .025 : LS.clamp(bondYield(cc) - .03, .02, .14); };
+  LS.INVEST.epargne = { name: 'Livret d’épargne', icon: '🐷', bank: true, avail: cc => LS.S.accounts.some(a => a.cc === cc && a.type !== 'mobile'),
+    make: cc => { const y = savingsRate(cc); return { name: `Livret d’épargne — ${LS.C(cc).name} (${(y * 100).toFixed(1)} %/an)`, mu: rich(LS.C(cc)) ? 0 : -(y - .03) * .7 / 12, sigma: .002, yld: y }; } };
+
+  // Conversion lors d'un déménagement dans un pays d'une autre devise
+  const origMove = LS.move;
+  LS.move = function (cc, city, silent) {
+    const s = LS.S, from = here();
+    const fx = LS.C(cc) && LS.C(cc).cur !== LS.C(from).cur && s.money > 0 ? LS.fxRate(cc) * .5 : 0;
+    const r = origMove.apply(this, arguments);
+    if (r !== false && here() === cc && fx) { const fee = s.money * fx; s.money -= fee; if (fee > 1) LS.log(`💱 Conversion de votre argent en ${LS.C(cc).cur} : ${LS.fmt(fee)} de frais de change.`); }
+    return r;
+  };
+
+  LS.ACTIONS.push(
+    { cat: 'finances', icon: '🏦', label: 'Ouvrir un compte bancaire', ap: 1, cond: () => age() >= 15 || 'À partir de 15 ans', run: s => {
+      const cc = here(), opts = [];
+      const has = t => s.accounts.some(a => a.type === t && (t === 'neo' || a.cc === cc));
+      if (LS.region(cc) === 'AF' && !has('mobile')) opts.push({ type: 'mobile', cc, ok: true });
+      if (!has('courant')) opts.push({ type: 'courant', cc, ok: age() < 18 ? 'à partir de 18 ans' : LS.canLive(s, cc) ? true : 'titre de séjour ou nationalité requis' });
+      if (!has('neo')) opts.push({ type: 'neo', cc, ok: age() < 18 ? 'à partir de 18 ans' : LS.isLegal(s, cc) ? true : 'séjour légal requis' });
+      PRIVATE_BANKING.filter(p => !s.accounts.some(a => a.type === 'prive' && a.cc === p)).forEach(p => opts.push({ type: 'prive', cc: p, ok: s.money >= 5e5 ? true : 'dépôt minimum 500 000 $' }));
+      if (!opts.length) return LS.log('🏦 Vous avez déjà tous les comptes possibles ici.');
+      choose({ title: 'Ouvrir un compte', text: `Comptes actuels : ${s.accounts.length ? s.accounts.map(a => LS.ACCOUNTS[a.type].name + ' (' + LS.C(a.cc).name + ')').join(', ') : 'aucun — tout votre argent est en liquide'}.`,
+        options: opts.map(o => { const A = LS.ACCOUNTS[o.type]; return { label: `${A.icon} ${A.name}${o.type === 'prive' ? ' — ' + LS.flag(o.cc) + ' ' + LS.C(o.cc).name : ''} — ${o.ok === true ? A.tip : o.ok}`, disabled: o.ok !== true, run: () => {
+          s.accounts.push({ type: o.type, cc: o.cc });
+          LS.log(`${A.icon} ${A.name} ouvert${o.type === 'neo' ? '' : ' (' + LS.C(o.cc).name + ')'}. Votre argent est en sécurité.`, 'good');
+        } }; }) });
+    } },
+    { cat: 'finances', icon: '🐷', label: 'Placer sur un livret d’épargne', ap: 0, cond: s => !s.accounts.some(a => a.type !== 'mobile' && a.type !== 'neo') ? false : s.money > 0 || 'Pas de liquidités', run: s => {
+      const ccs = [...new Set(s.accounts.filter(a => a.type === 'courant' || a.type === 'prive').map(a => a.cc))];
+      choose({ title: 'Livret d’épargne', text: 'Sans risque, retrait à tout moment, sans frais. Dans les pays à forte inflation, le taux élevé est en partie mangé par la baisse de la monnaie.',
+        options: ccs.map(cc => ({ label: `${LS.flag(cc)} ${LS.C(cc).name} — ${(savingsRate(cc) * 100).toFixed(1)} %/an`, run: () => LS.investAmount('epargne', cc) })) });
+    } },
+    { cat: 'famille', icon: '💸', label: 'Envoyer de l’argent à la famille', ap: 0, cond: s => !s.family.parents.some(p => p.alive) ? false : age() < 18 ? 'Réservé aux majeurs' : s.money > 0 || 'Pas de liquidités', run: s => {
+      const rate = s.family.country === here() ? 0 : s.accounts.length ? Math.min(...s.accounts.map(a => LS.ACCOUNTS[a.type].send)) : .08;
+      choose({ title: 'Soutenir la famille', text: s.family.country === here() ? 'Vos parents vivent dans le même pays.' : `Transfert vers ${LS.C(s.family.country).name} : frais de ${(rate * 100).toFixed(1)} %${s.accounts.length ? '' : ' (agence de transfert, faute de compte)'}.`,
+        options: [.05, .1, .25].map(f => ({ label: `Envoyer ${LS.fmt(s.money * f)}`, run: () => {
+          const sent = s.money * f; s.money -= sent;
+          s.family.parents.forEach(p => { if (p.alive) p.rel = LS.clamp(p.rel + 4 + f * 30); });
+          st('karma', 2 + f * 10); st('bonheur', 3);
+          LS.log(`💸 Vous envoyez ${LS.fmt(sent * (1 - rate))} à votre famille${rate ? ' (frais : ' + LS.fmt(sent * rate) + ')' : ''}.`, 'good');
+        } })) });
+    } }
+  );
+
   // Montant d'un investissement
   LS.investAmount = function (kind, cc) {
     const s = LS.S, v = LS.INVEST[kind];
@@ -489,7 +558,7 @@
 
   LS.sellInvestment = function (i) {
     const s = LS.S, p = s.portfolio[i];
-    const fee = { immo: .06, terrain: .1, angel: .5 }[p.kind] || .01;
+    const fee = { immo: .06, terrain: .1, angel: .5, epargne: 0 }[p.kind] ?? .01;
     const v = p.value * (1 - fee);
     s.money += v; s.portfolio.splice(i, 1);
     LS.log(`💱 Vente : ${p.name} — ${LS.fmt(v)} (${v >= p.cost ? '+' : ''}${LS.fmt(v - p.cost)}).`, v >= p.cost ? 'good' : 'bad');

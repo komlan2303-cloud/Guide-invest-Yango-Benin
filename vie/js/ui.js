@@ -126,7 +126,7 @@
       <section><h3>Réseaux & influence</h3>${bar('🤝 Réseau professionnel', s.network)}${bar('🏆 Niveau professionnel', LS.proLevel(s), 'gold')}
         ${Object.keys(s.social).length ? Object.entries(s.social).map(([k, v]) => `${LS.PLATFORMS[k].icon} ${LS.PLATFORMS[k].name} : <b>${LS.fmtN(v)}</b> abonnés`).join('<br>') + (s.lastSocialIncome > 1 ? `<br><small>Revenus des réseaux : ${LS.fmt(s.lastSocialIncome)}/mois</small>` : '') : '<small>Aucun compte sur les réseaux sociaux</small>'}
         ${s.hobbies.length ? '<br><small>Loisirs : ' + s.hobbies.map(h => LS.HOBBIES[h].icon + ' ' + LS.HOBBIES[h].name).join(', ') + '</small>' : ''}</section>
-      <section><h3>Patrimoine</h3>Liquidités : ${LS.fmt(s.money)}<br>Placements : ${LS.fmt(s.invest)}
+      <section><h3>Patrimoine</h3>${s.accounts.length ? '🏦 ' + s.accounts.map(x => LS.ACCOUNTS[x.type].name + (x.type === 'neo' ? '' : ' ' + LS.flag(x.cc))).join(', ') : (LS.age(s) >= 18 ? '<small>⚠️ Aucun compte bancaire : argent liquide exposé au vol</small>' : '')}<br>Liquidités : ${LS.fmt(s.money)}<br>Placements : ${LS.fmt(s.invest)}
         ${s.portfolio.length ? '<br>Investissements : ' + LS.fmt(s.portfolio.reduce((x, p) => x + p.value, 0)) + ` (${s.portfolio.length})` : ''}
         ${s.flags.car ? '<br>🚗 Voiture : ' + { occasion: 'd’occasion', neuve: 'neuve', luxe: 'de luxe' }[s.flags.car] : ''}${s.flags.insurance ? '<br>🩺 Assurance santé' : ''}${s.flags.pet ? '<br>' + esc(s.flags.pet) : ''}<br>Dette : ${LS.fmt(s.loan)}
         ${s.flags.houseValue ? '<br>Maison : ' + LS.fmt(s.flags.houseValue) : ''}<br>Logement : ${LS.HOUSING[s.housing].name}
