@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Une Vie — simulateur de vie</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="start" class="screen">
+  <div class="card">
+    <h1>🌍 Une Vie</h1>
+    <p class="sub">De la naissance à la mort. Étudiez, travaillez, émigrez, entreprenez, faites de la politique, de la musique, du sport ou une carrière militaire, dans 36 pays réels avec leurs devises, langues, cultures et règles de visa.</p>
+    <button id="continue" class="primary hidden">▶ Continuer ma vie en cours</button>
+    <form id="start-form">
+      <label>Prénom <input id="f-name" placeholder="Aléatoire"></label>
+      <label>Sexe <select id="f-gender"><option value="">🎲 Aléatoire</option><option value="m">Garçon</option><option value="f">Fille</option></select></label>
+      <label>Pays de naissance <select id="f-country"></select></label>
+      <label>Milieu familial <select id="f-wealth"></select></label>
+      <button class="primary" type="submit">👶 Naître</button>
+    </form>
+    <p class="tip">Chaque mois vous donne des <b>points d’action (PA)</b>. Un emploi ou des études à temps plein en consomment une partie : comme dans la vraie vie, le temps est limité.</p>
+  </div>
+</div>
+
+<div id="game" class="hidden">
+  <header id="top"></header>
+  <div class="layout">
+    <aside id="side"></aside>
+    <main>
+      <nav id="tabs"></nav>
+      <div id="actions"></div>
+      <div id="time"></div>
+      <h3 class="logh">Journal de vie</h3>
+      <div id="log"></div>
+      <button id="new-life" class="link">Recommencer une nouvelle vie</button>
+    </main>
+  </div>
+</div>
+
+<div id="end" class="screen hidden">
+  <div class="card"><div id="end-body"></div>
+    <button id="heir" class="primary">🧬 Continuer avec mon enfant (héritage)</button>
+    <button id="restart">👶 Nouvelle vie</button>
+  </div>
+</div>
+
+<div id="modal" class="hidden"><div class="mbox">
+  <button id="modal-close" class="x">✕</button>
+  <h2 id="modal-title"></h2><p id="modal-text"></p><div id="modal-options"></div>
+</div></div>
+<div id="toast"></div>
+
+<script src="js/data-countries.js"></script>
+<script src="js/data-careers.js"></script>
+<script src="js/game.js"></script>
+<script src="js/events.js"></script>
+<script src="js/actions.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
