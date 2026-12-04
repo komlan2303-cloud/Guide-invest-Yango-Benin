@@ -104,7 +104,7 @@
         ${bar('🧠 Intelligence', st.intel)}${bar('✨ Apparence', st.apparence)}${bar('💪 Forme', st.forme)}
         ${bar('🗣️ Charisme', st.charisme)}${bar('☯️ Karma', st.karma)}${bar('⭐ Notoriété', s.fame, 'gold')}
       </section>
-      <section><h3>Travail</h3>${job}</section>
+      <section><h3>Travail</h3>${job}</section>${LS.vocPanel ? LS.vocPanel(s, bar, esc) : ''}
       <section><h3>Éducation</h3>🎓 ${LS.EDU[s.edu.level]}${s.edu.field ? ' — ' + LS.FIELDS[s.edu.field] : ''}${eduCur}
         ${s.admission ? `<br>📬 Admission : ${LS.PROGRAMS[s.admission.prog].name} en ${LS.C(s.admission.country).name}${s.admission.schol ? ' (boursier)' : ''}` : ''}
         ${s.offer && s.offer.until >= s.t ? `<br>📩 Offre d’emploi : ${LS.career(s.offer.career).name} en ${LS.C(s.offer.country).name}` : ''}</section>

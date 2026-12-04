@@ -245,7 +245,7 @@
       income += net;
       s.job.months++; s.workMonths++;
       s.job.perf = LS.clamp(s.job.perf + (50 - s.job.perf) * .04 + LS.rnd(-2, 2));
-      if (s.job.career === 'musique' || s.job.career === 'sport') s.job.salary = LS.rankSalary(s.job.career, s.job.rank, cc) * (.5 + s.fame / 60) * (s.job.career === 'sport' ? LS.SPORTS[s.sport.disc || 'football'].pay : 1);
+      if (s.job.career === 'musique' || s.job.career === 'sport') s.job.salary = LS.rankSalary(s.job.career, s.job.rank, cc) * (.5 + s.fame / 60) * (s.job.career === 'sport' ? LS.SPORTS[s.sport.disc || 'football'].pay * (LS.leagueMult ? LS.leagueMult(s) : 1) : (LS.labelMult ? LS.labelMult(s) : 1));
     }
     if (s.pension && !s.job) income += s.pension;
     // argent de poche / aide des parents
