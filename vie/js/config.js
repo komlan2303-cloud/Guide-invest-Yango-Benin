@@ -6,5 +6,7 @@ window.APP_CONFIG = Object.freeze({
   entitlementId: 'premium',
   privacyUrl: 'https://komlan2303-cloud.github.io/Guide-invest-Yango-Benin/vie/legal/confidentialite.html',
   termsUrl: 'https://komlan2303-cloud.github.io/Guide-invest-Yango-Benin/vie/legal/conditions.html',
-  debug: false
+  debug: false,
+  // ⚠️ Mode test : Premium offert à tout le monde. Mettre à false avant la publication sur les stores !
+  premiumForAll: true
 });

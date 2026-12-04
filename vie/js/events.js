@@ -34,12 +34,12 @@
     grippe: { cond: () => true, w: 3, run: () => { st('sante', -5); LS.log('🤧 Une mauvaise grippe vous cloue au lit.'); } },
     accident: { cond: () => age() >= 16, w: 1.2, title: 'Accident de la route', text: () => 'Vous êtes victime d’un accident de la circulation.',
       options: () => [
-        { label: 'Aller à la clinique privée', run: () => { LS.pay(col() * (LS.here() === 'US' ? 3 : 1)); st('sante', -8); LS.log('🚑 Soigné(e) rapidement, mais la facture est salée.'); } },
+        { label: 'Aller à la clinique privée', run: () => { LS.pay(col() * (LS.here() === 'US' ? 3 : 1) * LS.medFactor()); st('sante', -8); LS.log('🚑 Soigné(e) rapidement, mais la facture est salée.'); } },
         { label: 'Hôpital public', run: () => { st('sante', -LS.ri(10, 30)); LS.pay(col() * .2); LS.log('🏥 Longue attente à l’hôpital public, la convalescence est difficile.', 'bad'); } }
       ] },
     maladieGrave: { cond: () => age() >= 45, w: 1.5, title: 'Diagnostic inquiétant', text: () => 'Le médecin vous annonce une maladie chronique (diabète / hypertension).',
       options: () => [
-        { label: 'Suivre un traitement sérieux', run: () => { LS.pay(col() * .8); st('sante', -5); LS.S.flags.treated = 1; LS.log('💊 Traitement commencé, la maladie est sous contrôle.'); } },
+        { label: 'Suivre un traitement sérieux', run: () => { LS.pay(col() * .8 * LS.medFactor()); st('sante', -5); LS.S.flags.treated = 1; LS.log('💊 Traitement commencé, la maladie est sous contrôle.'); } },
         { label: 'Ignorer', run: () => { st('sante', -20); LS.log('⚠️ Votre santé se dégrade sérieusement.', 'bad'); } }
       ] },
 

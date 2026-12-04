@@ -4,10 +4,12 @@ Modèle : application **gratuite** + achat intégré unique **Premium à 1,99 $*
 
 | Gratuit | Premium |
 |---|---|
-| 10 pays : Bénin, Togo, Côte d'Ivoire, Sénégal, Nigeria, Ghana, Maroc, France, Canada, États-Unis | Les 36 pays |
+| 10 pays : Bénin, Togo, Côte d'Ivoire, Sénégal, Nigeria, Ghana, Maroc, France, Canada, États-Unis | Tous les pays du monde (197) |
 | Carrières jusqu'à député, artiste confirmé, sportif pro, colonel ; startup jusqu'à la levée Seed | Chef de l'État, ministre, star internationale, star mondiale, général, séries A à C (licorne) |
 | Naissance aléatoire | Choix du pays, du sexe et du milieu |
 | 1 vie sauvegardée | 5 vies + continuer avec son enfant (héritage) |
+
+> ⚠️ **Mode test actif** : dans `js/config.js`, `premiumForAll: true` offre le Premium à tout le monde. **Remettez `false` avant d'envoyer l'app sur les stores**, sinon personne n'aura besoin d'acheter.
 
 ---
 

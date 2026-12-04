@@ -20,6 +20,8 @@
   LS.randomName = g => LS.pick(FIRST[g === 'f' ? 'f' : 'm']);
 
   LS.region = cc => {
+    const rc = LS.COUNTRIES[cc];
+    if (rc && rc.region) return rc.region;
     if (LS.AFRICA.includes(cc)) return 'AF';
     if (['FR', 'BE', 'CH', 'DE', 'NL', 'ES', 'IT', 'PT', 'GB', 'RU', 'TR'].includes(cc)) return 'EU';
     if (['US', 'CA', 'MX', 'BR'].includes(cc)) return 'AM';
@@ -64,10 +66,11 @@
       log: [], died: null
     };
     s.culture[country] = 100;
+    if (LS.migrate) LS.migrate(s);
     LS.S = s;
     LS.log(`👶 ${name} naît à ${s.residence.city} (${c.name}) dans une famille ${LS.WEALTH[wealth].toLowerCase()}.`, 'big');
     LS.log(`🌍 ${c.culture}`, 'info');
-    LS.computeAP();
+    LS.computeAP(true);
     return s;
   };
 
@@ -104,16 +107,16 @@
   LS.blocOf = cc => LS.C(cc).bloc;
   LS.freeMovement = (s, cc) => {
     const b = LS.blocOf(cc);
-    return !!b && ['UE', 'CEDEAO', 'EAC', 'CCG', 'MERCOSUR'].includes(b) && s.citizenships.some(x => LS.blocOf(x) === b);
+    return !!b && ['UE', 'CEDEAO', 'EAC', 'CCG', 'MERCOSUR', 'AES', 'CEMAC'].includes(b) && s.citizenships.some(x => LS.blocOf(x) === b);
   };
   LS.visaValid = (s, cc, type) => {
     const v = s.visas[cc];
     return v && v.until > s.t && (!type || v.type === type);
   };
   LS.canLive = (s, cc) => LS.isCitizen(s, cc) || s.pr.includes(cc) || LS.freeMovement(s, cc) ||
-    (LS.visaValid(s, cc) && ['etudiant', 'travail', 'famille'].includes(s.visas[cc].type));
+    (LS.visaValid(s, cc) && ['etudiant', 'travail', 'famille', 'investisseur'].includes(s.visas[cc].type));
   LS.canWork = (s, cc) => LS.isCitizen(s, cc) || s.pr.includes(cc) || LS.freeMovement(s, cc) ||
-    (LS.visaValid(s, cc) && ['travail', 'famille'].includes(s.visas[cc].type));
+    (LS.visaValid(s, cc) && ['travail', 'famille', 'investisseur'].includes(s.visas[cc].type));
   LS.canStudyWork = (s, cc) => LS.canWork(s, cc) || LS.visaValid(s, cc, 'etudiant');
   LS.isLegal = (s, cc) => LS.canLive(s, cc) || LS.visaValid(s, cc, 'touriste');
   LS.canEnter = (s, cc) => {
@@ -142,7 +145,7 @@
   LS.langList = arr => arr.map(l => LS.LANGS[l]).join(', ');
 
   // ---------- points d'action ----------
-  LS.computeAP = function () {
+  LS.computeAP = function (reset) {
     const s = LS.S, a = LS.age(s);
     let ap;
     if (a < 6) ap = 0;
@@ -154,7 +157,8 @@
     if (s.job) ap -= s.job.parttime ? 2 : 5;
     if (s.stats.sante < 30) ap -= 2;
     s.apMax = Math.max(a < 6 ? 0 : 2, ap);
-    s.ap = s.apMax;
+    if (reset) { s.ap = Math.max(a < 6 ? 0 : 1, s.apMax - (s.apPenalty || 0)); s.apPenalty = 0; }
+    else s.ap = Math.min(s.ap, s.apMax);
   };
 
   // ---------- emploi ----------
@@ -261,6 +265,7 @@
     } else if (s.edu.cur && a < 18) expense += 0; // école payée par les parents
     // business
     s.biz.forEach(b => { const p = LS.tickBiz(b); income += p > 0 ? p * (1 - c.tax * .6) : p; });
+    if (LS.tickPlus) { const x = LS.tickPlus(s, c); income += x.inc * (1 - c.tax * .4); expense += x.exp; }
     // emprunt
     if (s.loan > 0) { const pay = Math.min(s.loan, s.loan * .03 + s.loan * .012); expense += pay; s.loan = Math.max(0, s.loan - (pay - s.loan * .012)); }
     // placements
@@ -349,7 +354,7 @@
       if (st.sante <= 0) LS.die('maladie');
       else if (LS.chance(mortality(s))) LS.die(a > 70 ? 'vieillesse' : LS.pick(['crise cardiaque', 'maladie', 'accident']));
     }
-    LS.computeAP();
+    LS.computeAP(true);
     LS.save();
   };
 
