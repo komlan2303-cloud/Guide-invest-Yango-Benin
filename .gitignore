@@ -1,0 +1,11 @@
+vie/node_modules/
+vie/dist/
+# Clés de signature et secrets : ne jamais commiter
+*.jks
+*.keystore
+*.p8
+*.p12
+*.mobileprovision
+keystore.properties
+vie/android/app/release/
+.env

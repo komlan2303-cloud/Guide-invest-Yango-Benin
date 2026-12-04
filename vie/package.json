@@ -1,0 +1,27 @@
+{
+  "name": "une-vie",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Une Vie — simulateur de vie (Android / iOS)",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "sync": "npm run build && cap sync",
+    "android": "npm run sync && cap open android",
+    "ios": "npm run sync && cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.0.0",
+    "@capacitor/app": "9.0.2",
+    "@capacitor/core": "9.0.0",
+    "@capacitor/ios": "9.0.0",
+    "@capacitor/preferences": "9.0.2",
+    "@revenuecat/purchases-capacitor": "15.1.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.0.0",
+    "esbuild": "0.28.2"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Une Vie — simulateur de vie</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="start" class="screen">
+  <div class="card">
+    <h1>🌍 Une Vie</h1>
+    <p class="sub">De la naissance à la mort. Étudiez, travaillez, émigrez, entreprenez, faites de la politique, de la musique, du sport ou une carrière militaire, dans 36 pays réels avec leurs devises, langues, cultures et règles de visa.</p>
+    <button id="premium-btn" class="premium">⭐ Passer Premium</button>
+    <h3 class="sec">Mes vies</h3>
+    <div id="slots"></div>
+    <h3 class="sec">Nouvelle vie</h3>
+    <form id="start-form" autocomplete="off">
+      <label>Prénom <input id="f-name" placeholder="Aléatoire" maxlength="24"></label>
+      <button type="button" id="birth-lock" class="link">🔒 Choisir pays, sexe et milieu de naissance : Premium</button>
+      <label>Sexe <select id="f-gender"><option value="">🎲 Aléatoire</option><option value="m">Garçon</option><option value="f">Fille</option></select></label>
+      <label>Pays de naissance <select id="f-country"></select></label>
+      <label>Milieu familial <select id="f-wealth"></select></label>
+      <button class="primary" type="submit" id="start-submit">👶 Naître</button>
+    </form>
+    <p class="tip">Chaque mois vous donne des <b>points d’action (PA)</b>. Un emploi ou des études à temps plein en consomment une partie : comme dans la vraie vie, le temps est limité.</p>
+  </div>
+</div>
+
+<div id="game" class="hidden">
+  <header id="top"></header>
+  <div class="layout">
+    <aside id="side"></aside>
+    <main>
+      <nav id="tabs"></nav>
+      <div id="actions"></div>
+      <div id="time"></div>
+      <h3 class="logh">Journal de vie</h3>
+      <div id="log"></div>
+      <div class="foot"><button id="menu-btn">☰ Menu / mes vies</button><button id="new-life" class="link">Abandonner cette vie</button></div>
+    </main>
+  </div>
+</div>
+
+<div id="end" class="screen hidden">
+  <div class="card"><div id="end-body"></div>
+    <button id="heir" class="primary">🧬 Continuer avec mon enfant (héritage)</button>
+    <button id="restart">☰ Retour au menu</button>
+  </div>
+</div>
+
+<div id="modal" class="hidden"><div class="mbox">
+  <button id="modal-close" class="x">✕</button>
+  <h2 id="modal-title"></h2><p id="modal-text"></p><div id="modal-options"></div><div id="modal-links"></div>
+</div></div>
+<div id="toast"></div>
+
+<script src="js/config.js"></script>
+<script src="js/data-countries.js"></script>
+<script src="js/data-careers.js"></script>
+<script src="js/game.js"></script>
+<script src="js/events.js"></script>
+<script src="js/actions.js"></script>
+<script src="js/premium.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
